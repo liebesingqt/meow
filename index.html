@@ -37,7 +37,8 @@
       ("loves" = meowing kitten, "not" = screaming kitten, around the flowers).
       The last petal lands on TEXT_NO again: screaming kittens, then the
       sad cat (no words on top), the cat that flops over, crying
-      banana cats around the flowers, and the teary kitten (text: TEXT_END).
+      banana cats around the flowers, and the teary kitten (text: TEXT_END),
+      with a "try again" button to play it all again.
    Tapping during any clip skips ahead to the next part.
    Change the words here:
    ===================================================================== */
@@ -51,6 +52,7 @@ const SAD_CAPTION = "sakit di ako mahal";   // under the sad cat on the last pet
 const MESSAGE_1 = "i won't accept the result.";
 const MESSAGE_2 = "imma make all 4 bloom";
 const BUTTON_YES = "bloom", BUTTON_NO = "not";
+const BUTTON_AGAIN = "try again";           // shows at the very end, starts over
 const MAX_DODGES = 8;    // after this many dodges "not" gives up and turns into "bloom"
 
 const W = 180, H = 240, FPS = 30;           // pixel-art canvas, scaled up to fit
@@ -681,7 +683,7 @@ class Scene {
     this.finishedAt = this.talkStart = this.talk2Start = this.bloomStart = this.bloomedAt = this.zoomStart = null;
     this.petalsStart = this.introOutStart = this.closeStart = 0;
     this.mouse = null; this.hover = null;
-    this.yesBtn = this.noBtn = null; this.dodges = 0;
+    this.yesBtn = this.noBtn = this.againBtn = null; this.dodges = 0;
     const r = this.rng;
     this.flies = Array.from({ length: 7 }, () => ({ x: r.uniform(10, 170), y: r.uniform(120, 214), ph: r.uniform(0, 6.3), sp: r.uniform(0.02, 0.04) }));
     this.closeFlies = Array.from({ length: 6 }, () => ({ x: r.uniform(10, 170), y: r.uniform(40, 225), ph: r.uniform(0, 6.3), sp: r.uniform(0.015, 0.03) }));
@@ -820,6 +822,7 @@ class Scene {
       if (h) this.closePluck(h[0], h[1]); else this.skip();
       return;
     }
+    if (this.showAgain() && inRect(x, y, this.rect(this.againBtn))) { this.reset(); return; }   // try again
     if (this.phase !== "choice") { this.skip(); return; }
     const b = this.noBtn;
     if (inRect(x, y, this.rect(this.yesBtn)) || (b.gaveUp && inRect(x, y, this.rect(b)))) {
@@ -832,6 +835,7 @@ class Scene {
   }
   wantsPointer() {
     if (this.phase === "intro" || this.skippable()) return true;
+    if (this.showAgain()) return !!this.mouse && inRect(this.mouse[0], this.mouse[1], this.rect(this.againBtn));
     if (this.phase === "petals" || this.phase === "closeup") return !!this.hover;
     if (this.phase !== "choice" || !this.mouse) return false;
     const [x, y] = this.mouse, b = this.noBtn;
@@ -870,7 +874,13 @@ class Scene {
   }
   goFlop() { this.stopClip("sad"); this.reactName = null; this.phase = "flop"; this.startClip("flop"); }
   goBanana() { this.stopClip("flop"); this.phase = "banana"; this.startClip("banana"); }
-  goTeary() { this.stopClip("banana"); this.phase = "teary"; this.startClip("teary"); this.setText(TEXT_END, "no", true); }
+  goTeary() {
+    this.stopClip("banana"); this.phase = "teary"; this.tearyStart = this.frame;
+    this.startClip("teary"); this.setText(TEXT_END, "no", true);
+    const w = textWidth(BUTTON_AGAIN, 1) + 12;
+    this.againBtn = { label: BUTTON_AGAIN, kind: "yes", x: W - w - 8, y: 214, w, h: 15 };
+  }
+  showAgain() { return this.phase === "teary" && this.frame - this.tearyStart > 45; }
   skippable() { return ["dance", "wait", "talk1", "talk2", "blooming", "bloomed", "done", "sad2", "flop", "banana"].includes(this.phase); }
   skip() {                      // a tap that didn't hit a petal or a button
     switch (this.phase) {
@@ -1043,6 +1053,10 @@ class Scene {
       const oy = this.textAge < 4 ? 8 + [-3, -2, -1, -1][this.textAge] : 8;
       for (const [x, y] of t.outline) put(buf, x + 4, y + oy, TEXT_OUTLINE);
       for (const [x, y, gy] of t.lit) put(buf, x + 4, y + oy, gy < 4 ? top : bottom);
+    }
+    if (this.showAgain()) {
+      const [mx, my] = this.mouse || [-99, -99];
+      this.drawButton(buf, this.againBtn, inRect(mx, my, this.rect(this.againBtn)));
     }
     if (this.phase === "choice") {
       const [mx, my] = this.mouse || [-99, -99], no = this.noBtn;
