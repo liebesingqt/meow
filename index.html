@@ -864,7 +864,10 @@ class Scene {
   // ---- moving on: each clip ends by itself, or a tap skips it ------------------
   goIntroOut() { this.stopClip("kitten"); this.phase = "introOut"; this.introOutStart = this.frame; }
   goPetals() { this.phase = "petals"; this.petalsStart = this.frame; }
-  goTalk1() { this.stopClip("sad"); this.reactName = null; this.phase = "talk1"; this.talkStart = this.frame; this.startClip("dog"); }
+  goTalk1() {                   // the buds talk: no words on top from here until round 2
+    this.stopClip("sad"); this.reactName = null; this.text = null;
+    this.phase = "talk1"; this.talkStart = this.frame; this.startClip("dog");
+  }
   goTalk2() { this.stopClip("dog"); this.phase = "talk2"; this.talk2Start = this.frame; this.startClip("smug"); }
   goChoice() { this.phase = "choice"; this.makeButtons(); if (this.mouse) this.motion(...this.mouse); }
   goZoom() { this.stopClip("corgi"); this.phase = "zoom"; this.zoomStart = this.frame; }
