@@ -53,7 +53,7 @@ const MESSAGE_1 = "i won't accept the result.";
 const MESSAGE_2 = "imma make all 4 bloom";
 const BUTTON_YES = "bloom", BUTTON_NO = "not";
 const BUTTON_AGAIN = "try again";           // shows at the very end, starts over
-const MAX_DODGES = 8;    // after this many dodges "not" gives up and turns into "bloom"
+const MAX_DODGES = 5;    // after this many dodges "not" gives up and turns into "bloom"
 
 const W = 180, H = 240, FPS = 30;           // pixel-art canvas, scaled up to fit
 const W2 = W * 2, H2 = H * 2;               // 2x layer: small text and the video clips
@@ -778,7 +778,7 @@ class Scene {
       const w = textWidth(BUTTON_YES, 1) + 12;
       b.x = b.tx = clamp(b.x - (w - b.w) / 2, 30, 150 - w);
       b.y = b.ty;
-      Object.assign(b, { label: BUTTON_YES, kind: "yes", w, gaveUp: true });
+      Object.assign(b, { label: BUTTON_YES, kind: "yes", w, gaveUp: true, gaveUpAt: this.frame });
       this.burst(this.sparkles, b.x + w / 2, b.y + b.h / 2, 10, 14);
       return;
     }
@@ -825,21 +825,22 @@ class Scene {
     if (this.showAgain() && inRect(x, y, this.rect(this.againBtn))) { this.reset(); return; }   // try again
     if (this.phase !== "choice") { this.skip(); return; }
     const b = this.noBtn;
-    if (inRect(x, y, this.rect(this.yesBtn)) || (b.gaveUp && inRect(x, y, this.rect(b)))) {
+    if (inRect(x, y, this.rect(this.yesBtn)) || (this.notReady() && inRect(x, y, this.rect(b)))) {
       this.stopClip("smug"); this.stopClip("smugSmall"); this.startClip("corgi");
       this.phase = "blooming"; this.bloomStart = this.frame;
       this.burst(this.sparkles, x, y, 8, 10);
-    } else if (inRect(x, y, this.rect(b, true), 3) || (b.cool <= 0 && inRect(x, y, this.rect(b), 3))) {
+    } else if (!b.gaveUp && (inRect(x, y, this.rect(b, true), 3) || (b.cool <= 0 && inRect(x, y, this.rect(b), 3)))) {
       this.dodge();                                    // nice try
     }
   }
+  notReady() { const b = this.noBtn; return b.gaveUp && this.frame - b.gaveUpAt > 12; }   // "not" turned "bloom"
   wantsPointer() {
     if (this.phase === "intro" || this.skippable()) return true;
     if (this.showAgain()) return !!this.mouse && inRect(this.mouse[0], this.mouse[1], this.rect(this.againBtn));
     if (this.phase === "petals" || this.phase === "closeup") return !!this.hover;
     if (this.phase !== "choice" || !this.mouse) return false;
     const [x, y] = this.mouse, b = this.noBtn;
-    return inRect(x, y, this.rect(this.yesBtn)) || (b.gaveUp && inRect(x, y, this.rect(b)));
+    return inRect(x, y, this.rect(this.yesBtn)) || (this.notReady() && inRect(x, y, this.rect(b)));
   }
 
   // ---- update ------------------------------------------------------------
@@ -1039,8 +1040,13 @@ class Scene {
   }
   drawButton(buf, b, hover) {
     let [fill, fillHover, bottom, textC] = BUTTON_COLORS[b.kind];
+    if (b === this.noBtn && !b.gaveUp) {          // giving in: blue -> pink with every dodge
+      const t = Math.min(1, this.dodges / MAX_DODGES) * 0.85, Y = BUTTON_COLORS.yes;
+      fill = mix(fill, Y[0], t); bottom = mix(bottom, Y[2], t);
+    }
     const x = Math.round(b.x), w = b.w, h = b.h;
     let y = Math.round(b.y);
+    if (b.gaveUp && this.frame - b.gaveUpAt < 8) y -= [3, 4, 4, 3, 2, 1, 1, 0][this.frame - b.gaveUpAt];
     if (hover) { fill = fillHover; y -= 1; }
     for (let xx = x + 1; xx < x + w - 1; xx++) for (let yy = y + h; yy <= Math.round(b.y) + h; yy++) blend(buf, xx, yy, TEXT_OUTLINE, 0.6);
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
